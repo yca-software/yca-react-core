@@ -3,8 +3,24 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      # Markdown and docs do not affect biome, tsc, vitest, or the tsup build.
+      # '**.md' is the documented "all markdown files" pattern (including the repo root).
+      - '**.md'
+      - '**/*.md'
+      - 'docs/**'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '**/*.md'
+      - 'docs/**'
+
+# Cancel a superseded push or pull request on this ref. Scoped to this workflow
+# so a tag publish is never cancelled by CI.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -27,6 +43,7 @@ jobs:
         with:
           node-version: '22'
           cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

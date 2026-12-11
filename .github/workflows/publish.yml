@@ -10,6 +10,12 @@ on:
       - 'v*'
   workflow_dispatch:
 
+# A tag push and a GitHub release can both target the same ref. Queue the later
+# run. Never cancel an in-progress publish; npm publish may already be uploading.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
   id-token: write
@@ -32,6 +38,10 @@ jobs:
         with:
           node-version: '24'
           registry-url: https://registry.npmjs.org
+          # pnpm store cache. packageManager is pnpm, so setup-node's npm-only
+          # auto cache does not apply; keep that auto cache off.
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
           package-manager-cache: false
 
       - name: Set up npm CLI
@@ -40,12 +50,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build
-        run: pnpm run build
-
       - name: Lint, typecheck, and test
         run: pnpm run ci
 
+      # package.json prepublishOnly is `pnpm run build`. npm runs that script
+      # before packing. A separate build step here would compile twice.
       - name: Publish
         run: npm publish --access public --provenance
         env:
